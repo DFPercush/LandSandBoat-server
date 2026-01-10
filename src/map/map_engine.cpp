@@ -290,6 +290,7 @@ void MapEngine::do_init()
     synthutils::LoadSynthRecipes();
     synergyutils::LoadSynergyRecipes();
     CItemEquipment::LoadAugmentData(); // TODO: Move to itemutils
+    CBattleEntity::LoadGlobalSpeed();
 
     if (!std::filesystem::exists("./navmeshes/") || std::filesystem::is_empty("./navmeshes/"))
     {

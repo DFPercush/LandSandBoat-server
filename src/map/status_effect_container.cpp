@@ -2134,8 +2134,14 @@ void CStatusEffectContainer::TickRegen(timer::time_point tick)
         int16 poison  = m_POwner->getMod(Mod::REGEN_DOWN);
         int16 refresh = m_POwner->getMod(Mod::REFRESH) - m_POwner->getMod(Mod::REFRESH_DOWN);
         int16 regain  = m_POwner->getMod(Mod::REGAIN) - m_POwner->getMod(Mod::REGAIN_DOWN);
-        m_POwner->addHP(regen);
 
+        regen   = CBattleEntity::GetModifiedSpeed(regen);
+        poison  = CBattleEntity::GetModifiedSpeed(poison);
+        refresh = CBattleEntity::GetModifiedSpeed(refresh);
+        regain  = CBattleEntity::GetModifiedSpeed(regain);
+
+
+        m_POwner->addHP(regen);
         if (poison)
         {
             int16 damage = battleutils::HandleStoneskin(m_POwner, poison);
@@ -2222,6 +2228,9 @@ void CStatusEffectContainer::TickRegen(timer::time_point tick)
             {
                 perpetuationCost = 1;
             }
+
+            // battle_speed
+            perpetuationCost = CBattleEntity::GetModifiedSpeed(perpetuationCost);
 
             m_POwner->addMP(refresh - perpetuationCost);
 

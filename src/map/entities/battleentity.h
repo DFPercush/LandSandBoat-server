@@ -559,6 +559,13 @@ public:
     std::unique_ptr<CRecastContainer>       PRecastContainer;
     std::unique_ptr<CNotorietyContainer>    PNotorietyContainer;
 
+    static void LoadGlobalSpeed();
+    static float GetGlobalSpeed();
+    template <std::integral T> static T GetModifiedSpeed(T baseSpeed)
+    {
+        return static_cast<T>(static_cast<float>(baseSpeed) * globalSpeed + 0.49f);
+    }
+
 private:
     JOBTYPE           m_mjob;
     JOBTYPE           m_sjob;
@@ -571,6 +578,7 @@ private:
     std::unordered_map<Mod, int16, EnumClassHash>                                                m_modStat;     // array of modifiers
     std::unordered_map<Mod, int16, EnumClassHash>                                                m_modStatSave; // saved state
     std::unordered_map<PetModType, std::unordered_map<Mod, int16, EnumClassHash>, EnumClassHash> m_petMod;
+    static float globalSpeed;
 };
 
 #endif

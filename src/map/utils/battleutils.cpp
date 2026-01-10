@@ -5854,7 +5854,7 @@ timer::duration CalculateSpellCastTime(CBattleEntity* PEntity, CMagicState* PMag
 
     float sumFastCast = std::clamp<float>((float)(fastCast + uncappedFastCast + inspirationFastCast), -100.0f, 100.0f);
 
-    return std::chrono::floor<std::chrono::milliseconds>(cast * ((100.0f - sumFastCast) / 100.0f));
+    return std::chrono::floor<std::chrono::milliseconds>(cast * ((100.0f - sumFastCast) / 100.0f / CBattleEntity::GetGlobalSpeed()));
 }
 
 uint16 CalculateSpellCost(CBattleEntity* PEntity, CSpell* PSpell)
@@ -6110,6 +6110,9 @@ timer::duration CalculateSpellRecastTime(CBattleEntity* PEntity, CSpell* PSpell)
     }
 
     recast = std::max<timer::duration>(recast, 0s);
+
+    // battle_speed
+    recast /= CBattleEntity::GetGlobalSpeed();
 
     return recast;
 }

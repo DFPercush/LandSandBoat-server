@@ -131,6 +131,10 @@ xi.settings.map =
     -- The default for almost all mobs on retail is 2.5x their normal speed.
     MOB_RUN_SPEED_MULTIPLIER = 2.5,
 
+    -- Multiplier for auto attack delay, ranged attack delay, spell casting time, ability recast times,
+    -- avatar perpetuation cost, resting/healing rate, regen, refresh, poison, etc.
+    BATTLE_SPEED = 1.0,
+
     -- Allows you to manipulate the constant multiplier in the skill-up rate formulas, having a potent effect on skill-up rates.
     SKILLUP_CHANCE_MULTIPLIER = 1.0,
     CRAFT_CHANCE_MULTIPLIER   = 1.0,

@@ -54,6 +54,10 @@
 #include "utils/puppetutils.h"
 #include "utils/zoneutils.h"
 #include "weapon_skill.h"
+#include "common/settings.h"
+
+
+float CBattleEntity::globalSpeed;
 
 CBattleEntity::CBattleEntity()
 {
@@ -535,6 +539,8 @@ uint32 CBattleEntity::GetWeaponDelay(bool tp)
         finalDelay = std::clamp<uint32>(finalDelay, minDelay, maxDelay);
     }
 
+    finalDelay = static_cast<uint32>(static_cast<float>(finalDelay) / globalSpeed);
+
     return finalDelay;
 }
 
@@ -574,6 +580,9 @@ int16 CBattleEntity::GetRangedWeaponDelay(bool forTPCalc)
     {
         delay = delay * ((100.0f + getMod(Mod::RANGED_DELAYP)) / 100.0f);
     }
+
+    delay = static_cast<uint32>(static_cast<float>(delay) / globalSpeed);
+
     return delay;
 }
 
@@ -586,6 +595,8 @@ int16 CBattleEntity::GetAmmoDelay()
     {
         delay = PAmmo->getDelay() / 2;
     }
+
+    delay = static_cast<uint32>(static_cast<float>(delay) / globalSpeed);
 
     return delay;
 }
@@ -3205,3 +3216,18 @@ bool CBattleEntity::hasEnmityEXPENSIVE() const
 
     return isTargeted;
 }
+
+void CBattleEntity::LoadGlobalSpeed()
+{
+    globalSpeed = settings::get<float>("map.BATTLE_SPEED");
+    if (globalSpeed < 0.001)
+    {
+        globalSpeed = 1.0f;
+    }
+}
+
+float CBattleEntity::GetGlobalSpeed()
+{
+    return globalSpeed;
+}
+
