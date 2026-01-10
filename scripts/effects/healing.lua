@@ -100,9 +100,14 @@ effectObject.onEffectTick = function(target, effect)
                 xi.roe.onRecordTrigger(target, 4)
             end
 
+            local healMP = 12 + ((healtime - 2) * (1 + target:getMod(xi.mod.CLEAR_MIND))) + target:getMod(xi.mod.MPHEAL)
+
+            healHP = healHP * xi.settings.map.HEALING_HP_FACTOR;
+            healMP = healMP * xi.settings.map.HEALING_MP_FACTOR;
+
             target:addHPLeaveSleeping(healHP)
             target:updateEnmityFromCure(target, healHP)
-            target:addMP(12 + ((healtime - 2) * (1 + target:getMod(xi.mod.CLEAR_MIND))) + target:getMod(xi.mod.MPHEAL))
+            target:addMP(healMP)
         end
     end
 end

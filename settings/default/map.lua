@@ -296,6 +296,8 @@ xi.settings.map =
 
     -- Seconds between healing ticks. Default is 10
     HEALING_TICK_DELAY = 10,
+    HEALING_HP_FACTOR = 1,
+    HEALING_MP_FACTOR = 1,
 
     -- Enable/disable keeping jug pets through zoning
     KEEP_JUGPET_THROUGH_ZONING = false,
