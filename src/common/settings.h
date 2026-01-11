@@ -1,4 +1,4 @@
-/*
+﻿/*
 ===========================================================================
 
   Copyright (c) 2022 LandSandBoat Dev Teams
@@ -35,8 +35,10 @@ namespace settings
 
 using SettingsVariant = std::variant<bool, double, std::string>;
 extern std::unordered_map<std::string, SettingsVariant> settingsMap;
+extern std::vector<std::function<void()>> settingsReloadedSubscribers;
 
 void init();
+void watch(std::function<void()> callback);
 
 /**
  * @brief

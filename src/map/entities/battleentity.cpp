@@ -3224,6 +3224,7 @@ void CBattleEntity::LoadGlobalSpeed()
     {
         globalSpeed = 1.0f;
     }
+    settings::watch(CBattleEntity::LoadGlobalSpeed);
 }
 
 float CBattleEntity::GetGlobalSpeed()

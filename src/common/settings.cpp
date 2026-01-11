@@ -1,4 +1,4 @@
-/*
+﻿/*
 ===========================================================================
 
   Copyright (c) 2022 LandSandBoat Dev Teams
@@ -35,6 +35,7 @@ namespace settings
 {
 
 std::unordered_map<std::string, SettingsVariant> settingsMap;
+std::vector<std::function<void()>> settingsReloadedSubscribers;
 
 // We need this to figure out which environment variables are numbers
 // so we can pass them to the lua settings properly typed.
@@ -221,6 +222,12 @@ void init()
 
     logging::SetPattern(get<std::string>("logging.PATTERN"));
 
+    // Notify subscribers that settings have been reloaded
+    for (const auto& callback : settingsReloadedSubscribers)
+    {
+        callback();
+    }
+
     // Test to ensure requires aren't trampling changes, and that the user's settings aren't reverting
     // to the defaults:
     //
@@ -233,6 +240,19 @@ void visit(const xi::Fn<void(std::string, SettingsVariant)>& visitor)
     {
         visitor(key, value);
     }
+}
+
+void watch(std::function<void()> callback)
+{
+    for (const auto& existingCallback : settingsReloadedSubscribers)
+    {
+        // Avoid duplicate subscriptions
+        if (existingCallback.target<void()>() == callback.target<void()>())
+        {
+            return;
+        }
+    }
+    settingsReloadedSubscribers.push_back(callback);
 }
 
 } // namespace settings
