@@ -14,4 +14,10 @@ entity.onTrigger = function(player, npc)
     end
 end
 
+entity.onTrade = function(player, npc, trade)
+    if player:hasCompletedMission(xi.mission.log_id.COP, xi.mission.id.cop.DARKNESS_NAMED) then
+        DonateAuctionItems(player, trade)
+    end
+end
+
 return entity

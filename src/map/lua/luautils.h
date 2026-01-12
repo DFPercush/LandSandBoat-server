@@ -473,6 +473,8 @@ int32 invokeBattlefieldEvent(uint16 battlefieldId, const std::string& eventName,
 auto GetSynergyRecipeByID(uint32 id) -> sol::table;
 auto GetSynergyRecipeByTrade(CLuaTradeContainer luaTradeContainer) -> sol::table;
 
+bool DonateAuctionItems(CLuaBaseEntity* PPlayerLuaEntity, CLuaTradeContainer* PLuaTrade);
+
 }; // namespace luautils
 
 // template impl

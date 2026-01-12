@@ -22,6 +22,7 @@
 #include "luautils.h"
 
 #include "common/application.h"
+#include "common/database.h"
 #include "common/filewatcher.h"
 #include "common/ipc.h"
 #include "common/logging.h"
@@ -317,6 +318,7 @@ void init(IPP mapIPP, bool isRunningInCI)
     lua.set_function("GetSynergyRecipeByID", &luautils::GetSynergyRecipeByID);
     lua.set_function("GetSynergyRecipeByTrade", &luautils::GetSynergyRecipeByTrade);
     lua.set_function("ReloadSynthRecipes", &synthutils::LoadSynthRecipes);
+    lua.set_function("DonateAuctionItems", &luautils::DonateAuctionItems);
 
     // Fishing Contest Functions
     lua.set_function("GetFishingContest", &luautils::GetFishingContest);
@@ -5841,5 +5843,210 @@ auto GetSynergyRecipeByTrade(CLuaTradeContainer luaTradeContainer) -> sol::table
 
     return table;
 }
+
+bool DonateAuctionItems(CLuaBaseEntity* PPlayerLuaEntity, CLuaTradeContainer* PLuaTrade)
+{
+    auto* PChar = dynamic_cast<CCharEntity*>(PPlayerLuaEntity->GetBaseEntity());
+    std::string playerName = "(unknown)";
+    if (PChar) { playerName = PChar->name; }
+
+    CTradeContainer* trade = PLuaTrade->GetTradeContainer();
+
+    static std::unordered_map<int, int> totals;
+    totals.clear();
+    static std::unordered_map<int, int> confirm;
+    confirm.clear();
+
+    // TODO: Remove deprecated sql format statements
+
+    //int slotsFor[8][8];
+    //memset(slotsFor, 0xFF, 8*8*sizeof(int));
+    static std::unordered_map<int, std::vector<int>> slotsFor;
+    slotsFor.clear();
+
+    for (int iSlot = 0; iSlot < trade->getSlotCount(); iSlot++)
+    {
+        CItem* item = trade->getItem(iSlot);
+        if (item != nullptr)
+        {
+            if (item->getAHCat() == 0)
+            {
+                //std::string msg = fmt::format("{} can not be auctioned.", item->getName());
+                //PPlayerEntity->pushPacket(new CChatMessagePacket(PPlayerEntity, MESSAGE_SYSTEM_1, msg.c_str(), ""));
+                continue;
+            }
+            if (totals.find(item->getID()) == totals.end())
+            {
+                totals[item->getID()] = trade->getQuantity(iSlot);
+            }
+            else
+            {
+                totals[item->getID()] += trade->getQuantity(iSlot);
+            }
+            slotsFor[item->getID()].push_back(iSlot);
+        }
+    }
+    static std::unordered_map<int, int> stacks;
+    stacks.clear();
+    static std::unordered_map<int, int> singles;
+    singles.clear();
+    bool hadError = false;
+
+    for (auto& it : totals)
+    {
+        int itemid = it.first;
+        int qty = it.second;
+        CItem* item = itemutils::GetItem(itemid);
+        if (item == nullptr) { continue; }
+        int nStacks = qty / item->getStackSize();
+        int nSingles = qty % item->getStackSize();
+
+        int confirmedQty = 0;
+
+        if (hadError) { break; }
+
+        //const char* queryFmt = "INSERT INTO auction_house (itemid, stack, seller, seller_name, date, price) VALUES (%u, %u, %u, '%s', %u, %u);";
+        const char* queryFmt = "INSERT INTO auction_house (itemid, stack, seller, seller_name, date, price) VALUES ( ? , ? , ? , ? , ? , ? )";
+        for (int iStack = 0; iStack < nStacks; iStack++)
+        {
+            //if (sql->Query(queryFmt, itemid, 1, 0, seller_name, time(nullptr), 2) == SQL_ERROR)
+            auto rset = db::preparedStmt(queryFmt, itemid, true, 0, playerName.c_str(), earth_time::timestamp(), 2);
+            if (!rset)
+            {
+                hadError = true;
+                ShowError("luautils::DonateAuctionItems: Cannot insert item %s (stack) to database", item->getName());
+                break;
+            }
+            else
+            {
+                confirmedQty += item->getStackSize();
+            }
+        }
+        if (!hadError)
+        {
+            for (int iSingle = 0; iSingle < nSingles; iSingle++)
+            {
+
+                //if (sql->Query(queryFmt, itemid, 0, 0, seller_name, time(nullptr), 2) == SQL_ERROR)
+                auto rset = db::preparedStmt(queryFmt, itemid, false, 0, playerName.c_str(), earth_time::timestamp(), 2);
+                if (!rset)
+                {
+                    hadError = true;
+                    ShowError("luautils::DonateAuctionItems: Cannot insert item %s (single) to database", item->getName());
+                    break;
+                }
+                else
+                {
+                    confirmedQty ++;
+                }
+            }
+        }
+
+
+        // Consolidate singles into stacks
+        if (!hadError && item->getStackSize() > 1)
+        {
+            do
+            {
+                //const char* qfCountSingles = "SELECT COUNT(*) FROM auction_house WHERE stack=0 AND seller=0 AND itemid=%u;";
+                const char* qfCountSingles = "SELECT COUNT(*) FROM auction_house WHERE stack=0 AND seller=0 AND itemid = ?";
+                //if (sql->Query(qfCountSingles, itemid) == SQL_ERROR)
+                auto rCountSingles = db::preparedStmt(qfCountSingles, itemid);
+                if (!rCountSingles)
+                {
+                    hadError = true;
+                    ShowError("luautils::DonateAuctionItems: Cannot count singles for item %s", item->getName());
+                    break;
+                }
+                //sql->NextRow();
+                rCountSingles->next(); // TODO: Test whether we need a next() before reading first row
+                uint32 nConsolidateSingles = rCountSingles->get<int>(0);
+                uint32 nConvertStacks = nConsolidateSingles / item->getStackSize();
+                ShowDebug("nConsolidateSingles = %u, nConvertStacks = %u", nConsolidateSingles, nConvertStacks);
+                for (uint32 iStack = 0; iStack < nConvertStacks; iStack++)
+                {
+                    //if (sql->Query("START TRANSACTION;") == SQL_ERROR)
+                    if (!db::preparedStmt("START TRANSACTION"))
+                    {
+                        hadError = true;
+                        ShowError("AH Consolidate singles: START TRANSACTION failed.");
+                        break;
+                    }
+                    auto rDelSingles =db::preparedStmt("DELETE FROM auction_house WHERE itemid = ? AND seller=0 AND stack=0 LIMIT ?",
+                            itemid, item->getStackSize());
+                    if (!rDelSingles)
+                    {
+                        hadError = true;
+                        ShowError("AH consolidate singles: DELETE encountered an error.");
+                        break;
+                    }
+                    ShowDebug("Delete singles: AffectedRows() = %u", rDelSingles->rowsAffected()); // sql->AffectedRows());
+                    ShowDebug("Delete singles: AffectedRows() again = %u", rDelSingles->rowsAffected());
+                    ShowDebug("Delete singles: stack size = %u", item->getStackSize());
+                    if (rDelSingles->rowsAffected() != item->getStackSize())
+                    {
+                        ShowError("luautils::DonateAuctionItems: While consolidating singles, number of rows deleted did not match stack size.");
+                        hadError = true;
+                        break;
+                    }
+                    //(itemid, stack, seller, seller_name, date, price)
+                    if (!db::preparedStmt(queryFmt, itemid, true, 0, "SYSTEM", earth_time::timestamp(), 2))
+                    {
+                        hadError = true;
+                        break;
+                    }
+                } // for iStack
+            } while (0);
+
+            if (hadError)
+            {
+                ShowError("luautils::DonateAuctionItems: Rolling back singles consolidation transaction.");
+                db::preparedStmt("ROLLBACK");
+            }
+            else
+            {
+                //sql->Query("COMMIT;");
+                db::preparedStmt("COMMIT");
+            }
+            hadError = false;
+        } // if stack size > 1  (consolidate)
+
+
+        confirm[itemid] = confirmedQty;
+    }
+
+    auto totalDonated = confirm;
+    for (int iSlot = 0; iSlot < trade->getSlotCount(); iSlot++)
+    {
+        CItem* item = trade->getItem(iSlot);
+        if (item == nullptr) { continue; }
+        int itemid = item->getID();
+        int qtyTraded = trade->getQuantity(iSlot);
+        int deltaQty = std::min(qtyTraded, confirm[itemid]);
+        trade->setConfirmedStatus(iSlot, deltaQty);
+        confirm[itemid] -= deltaQty;
+    }
+
+    std::string msg = playerName;
+    msg += " donated ";
+    bool firstLoop = true;
+    for (const auto& it : totalDonated)
+    {
+        auto* item = itemutils::GetItem(it.first);
+        if (item != nullptr)
+        {
+            if (!firstLoop) { msg += ", "; }
+            msg += fmt::format("{} x{}", item->getName(), it.second);
+        }
+        firstLoop = false;
+    }
+
+    PPlayerLuaEntity->confirmTrade();
+
+    ShowInfo(msg);
+    PPlayerLuaEntity->printToPlayer(msg, sol::lua_nil, sol::lua_nil);
+
+    return (!hadError);
+}  // DonateAuctionItems()
 
 }; // namespace luautils
