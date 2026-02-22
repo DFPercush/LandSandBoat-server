@@ -1163,6 +1163,9 @@ function utils.selectFromLootGroups(actor, lootTable)
     for i, lootGroup in ipairs(lootTable) do
         local max = 0
 
+        if xi.map.MERCY_DEDUPLICATION then
+            local itemid = MercyDedup(1, actor:getID(), hash(lootTable), i, lootGroup)
+        else
         -- not ipairs because we might have string keys alongside the individual items in each lootGroup
         for j, entry in pairs(lootGroup) do
             if type(entry) == 'table' then
@@ -1197,6 +1200,7 @@ function utils.selectFromLootGroups(actor, lootTable)
                 end
             end
         end
+        end -- mercy loot / else
     end
 
     return selectedLoot

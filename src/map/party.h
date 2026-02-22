@@ -71,6 +71,7 @@ public:
     CBattleEntity* GetLeader();
     CBattleEntity* GetSyncTarget();
     CBattleEntity* GetQuaterMaster();
+    CBattleEntity* GetQuarterMaster() { return GetQuaterMaster(); }
     CBattleEntity* GetMemberByName(const std::string& memberName); // Returns entity pointer for member name string
 
     void DisbandParty(bool playerInitiated = true);

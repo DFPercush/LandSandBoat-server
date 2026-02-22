@@ -37,6 +37,7 @@
 
 #include "item_container.h"
 #include "items.h"
+#include "mercy_loot.h"
 #include "roe.h"
 #include "trade_container.h"
 
@@ -1219,6 +1220,22 @@ auto startSynth(CCharEntity* PChar) -> int32
     return 0;
 }
 
+double maxSynthDifficulty(CCharEntity* PChar)
+{
+    double synthDiff;
+    double maxDifficulty = -999;
+    for (uint8 skillID = SKILL_WOODWORKING; skillID <= SKILL_COOKING; ++skillID)
+    {
+        uint8 checkSkill = PChar->CraftContainer->getQuantity(skillID - 40);
+        if (checkSkill != 0)
+        {
+            synthDiff = getSynthDifficulty(PChar, skillID); // Get synth difficulty again, for each skill involved.
+            maxDifficulty = std::max(maxDifficulty, synthDiff);
+        }
+    }
+    return maxDifficulty;
+}
+
 /************************************************************************
  *                                                                       *
  *  Send the result of the synthesis to the character                    *
@@ -1235,9 +1252,50 @@ auto doSynthResult(CCharEntity* PChar) -> int32
     }
     else
     {
+        auto ctype = PChar->CraftContainer->getCraftType();
         uint16 itemID   = PChar->CraftContainer->getItemID(10 + m_synthResult);
         uint8  quantity = PChar->CraftContainer->getInvSlotID(10 + m_synthResult); // unfortunately, the quantity field is taken
 
+        static bool EnableMercyHQ = settings::get<bool>("map.ENABLE_MERCY_HQ_SYNTH");
+        if (canSynthesizeHQ(PChar, ctype) && (m_synthResult == SYNTHESIS_SUCCESS) && EnableMercyHQ)
+        {
+            uint16 hq1id = PChar->CraftContainer->getItemID(12);
+            uint16 hq2id = PChar->CraftContainer->getItemID(13);
+            uint16 hq3id = PChar->CraftContainer->getItemID(14);
+            uint8  hq1qty = PChar->CraftContainer->getInvSlotID(12);
+            uint8  hq2qty = PChar->CraftContainer->getInvSlotID(13);
+            uint8  hq3qty = PChar->CraftContainer->getInvSlotID(14);
+            double difficulty = maxSynthDifficulty(PChar);
+            if (difficulty < 0)
+            {
+                // hqChance is out of a thousand
+                uint16 hqChance = std::min(500,
+                    // (uint16)(-difficulty * 100.0);
+                    //(uint16)(-maxSynthDifficulty(PChar)) / 100.0 * 1000;
+                    (uint16)(-maxSynthDifficulty(PChar)) * 10);
+
+                // TODO: Original method of hq chance calculation needs to be refactored into a separate function, currently in calcSynthResult
+
+                auto mercyResult = mercy::SynthHQ(PChar->id,
+                    hq1id, hq1qty, hqChance,
+                    hq2id, hq2qty, (hqChance >> 2) & 1,
+                    hq3id, hq3qty, (hqChance >> 4) & 1);
+                if (mercyResult.has_value())
+                {
+                    if (itemID != mercyResult->first || quantity != mercyResult->second)
+                    {
+                        itemID = mercyResult->first;
+                        quantity = mercyResult->second;
+                        ShowInfo(fmt::format("Mercy HQ synth by {}, {} x {}", PChar->name, itemutils::GetItem(mercyResult->first)->getName(), mercyResult->second));
+                    }
+                }
+            }
+        }
+
+        if (m_synthResult == SYNTHESIS_HQ || m_synthResult == SYNTHESIS_HQ2 || m_synthResult == SYNTHESIS_HQ3)
+        {
+            mercy::ClearSynth(PChar->id, itemID, quantity);
+        }
         uint8 invSlotID   = 0;
         uint8 nextSlotID  = 0;
         uint8 removeCount = 0;

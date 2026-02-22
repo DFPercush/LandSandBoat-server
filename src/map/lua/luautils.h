@@ -475,6 +475,9 @@ auto GetSynergyRecipeByTrade(CLuaTradeContainer luaTradeContainer) -> sol::table
 
 bool DonateAuctionItems(CLuaBaseEntity* PPlayerLuaEntity, CLuaTradeContainer* PLuaTrade);
 
+uint16 MercyDedup(CLuaBaseEntity* PChar, int type, int dropid, int igroup, sol::table rates);
+bool ClearMercy(CLuaBaseEntity* PChar);
+
 }; // namespace luautils
 
 // template impl

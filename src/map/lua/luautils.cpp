@@ -79,6 +79,7 @@
 #include "ipc_client.h"
 #include "items/item_furnishing.h"
 #include "map_engine.h"
+#include "mercy_loot.h"
 #include "mob_modifier.h"
 #include "mobskill.h"
 #include "monstrosity.h"
@@ -319,6 +320,7 @@ void init(IPP mapIPP, bool isRunningInCI)
     lua.set_function("GetSynergyRecipeByTrade", &luautils::GetSynergyRecipeByTrade);
     lua.set_function("ReloadSynthRecipes", &synthutils::LoadSynthRecipes);
     lua.set_function("DonateAuctionItems", &luautils::DonateAuctionItems);
+    lua.set_function("MercyDedup", &MercyDedup);
 
     // Fishing Contest Functions
     lua.set_function("GetFishingContest", &luautils::GetFishingContest);
@@ -6048,5 +6050,77 @@ bool DonateAuctionItems(CLuaBaseEntity* PPlayerLuaEntity, CLuaTradeContainer* PL
 
     return (!hadError);
 }  // DonateAuctionItems()
+
+
+
+
+uint16 MercyDedup(CLuaBaseEntity* PChar, int type, int dropid, int igroup, sol::table rates)
+{
+    TracyZoneScoped;
+
+    uint32 charid = PChar->getID();
+    //CCharEntity* player = dynamic_cast<CCharEntity*>(PChar->GetBaseEntity());
+    ShowDebug(fmt::format("Battlefield loot de-dup for player {}", PChar->getName()));
+
+    if (type != 0 && type != 1)
+    {
+        ShowError("MercyDedup: Invalid type %d", type);
+        return -1;
+    }
+
+    std::vector<std::pair<uint16, uint16>> rateVec;
+    std::string dbgPrintItems = "";
+    ShowDebug("rates.size() == %d", rates.size());
+    if (rates[1].is<sol::table>())
+    {
+        ShowDebug("rates[1] is a table");
+        auto r1 = rates[1].get<sol::table>();
+        ShowDebug("r1.size() == %d", r1.size());
+    }
+    else
+    {
+        ShowDebug("rates[1] is not a table");
+    }
+
+
+    for (int i = 1; i <= rates.size(); i++)
+    {
+        //rateVec.push_back(std::make_pair(rates[i][0].get<uint16>(), rates[i][1].get<uint16>()));
+        if (!rates[i].is<sol::table>())
+        {
+            ShowError("MercyDedup: rates[%d] is not a table", i);
+            return 0;
+        }
+        sol::table entry = rates[i].get<sol::table>();
+        uint16 itemid = entry["itemid"].get<uint16>();
+        uint16 rate = entry["weight"].get<uint16>();
+        ShowDebug("Item %d: %d", itemid, rate); // TODO: rm
+        rateVec.emplace_back(itemid, rate);
+        if (dbgPrintItems.length() > 0) { dbgPrintItems += ", "; }
+        if (itemid == 0) { dbgPrintItems += "(nothing)"; }
+        else { dbgPrintItems += itemutils::GetItem(itemid)->getName(); }
+        dbgPrintItems += ":";
+        dbgPrintItems += std::to_string(rate);
+    }
+
+    uint16 choice = mercy::Deduplicate(type, charid, dropid, igroup, rateVec);
+
+    ShowDebug(dbgPrintItems);
+    if (choice == 0) { ShowDebug("MercyDedup: No item chosen"); }
+    else { ShowDebug(fmt::format("MercyDedup: Chose item {}", itemutils::GetItem(choice)->getName())); }
+
+    return choice;
+}  // MercyDedup()
+
+bool ClearMercy(CLuaBaseEntity* PChar)
+{
+    TracyZoneScoped;
+
+    uint32 charid = PChar->getID();
+    ShowInfo(fmt::format("Clearing mercy loot data for {}", PChar->getName()));
+
+    return mercy::ClearPlayer(charid);
+}  // MercyClear()
+
 
 }; // namespace luautils

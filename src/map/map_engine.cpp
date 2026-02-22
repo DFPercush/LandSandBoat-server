@@ -43,6 +43,7 @@
 #include "latent_effect_container.h"
 #include "map_networking.h"
 #include "map_statistics.h"
+#include "mercy_loot.h"
 #include "mob_spell_list.h"
 #include "monstrosity.h"
 #include "packet_guard.h"
@@ -319,6 +320,7 @@ void MapEngine::do_init()
         zoneutils::InitializeWeather(); // Need VanaTime initialized
     }
 
+
     if (!engineConfig_.isTestServer)
     {
         CTaskManager::getInstance()->AddTask("map_cleanup", timer::now(), nullptr, CTaskManager::TASK_INTERVAL, 5s, std::bind(&MapEngine::map_cleanup, this, std::placeholders::_1, std::placeholders::_2));
@@ -327,6 +329,16 @@ void MapEngine::do_init()
 
     CTaskManager::getInstance()->AddTask("time_server", timer::now(), nullptr, CTaskManager::TASK_INTERVAL, kTimeServerTickInterval, time_server);
     CTaskManager::getInstance()->AddTask("persist_server_vars", timer::now(), nullptr, CTaskManager::TASK_INTERVAL, 1min, serverutils::PersistVolatileServerVars);
+
+    // mercy_loot
+    if (mercy::load())
+    {
+        CTaskManager::getInstance()->AddTask("mercy_save_progress", timer::now(), nullptr, CTaskManager::TASK_INTERVAL, 1min, mercy::PersistProgressCache);
+    }
+    else
+    {
+        ShowError("Mercy system failed to load players progress from database. Further progress will not be saved.");
+    }
 
     zoneutils::TOTDChange(vanadiel_time::get_totd()); // This tells the zones to spawn stuff based on time of day conditions (such as undead at night)
 

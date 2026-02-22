@@ -40,6 +40,7 @@
 #include "items.h"
 #include "lua/lua_loot.h"
 #include "lua/luautils.h"
+#include "mercy_loot.h"
 #include "mob_modifier.h"
 #include "mob_spell_container.h"
 #include "mob_spell_list.h"
@@ -928,6 +929,8 @@ void CMobEntity::DropItems(CCharEntity* PChar)
     };
 
     DropList_t* dropList = itemutils::GetDropList(m_DropID);
+    bool useMercy = settings::get<bool>("map.MERCY_ITEM_DROPS");
+    //auto dropid = m_DropID;
 
     if (!getMobMod(MOBMOD_NO_DROPS) && dropList != nullptr && (!dropList->Items.empty() || !dropList->Groups.empty() || PAI->EventHandler.hasListener("ITEM_DROPS")))
     {
@@ -939,6 +942,7 @@ void CMobEntity::DropItems(CCharEntity* PChar)
         PAI->EventHandler.triggerListener("ITEM_DROPS", this, &loot);
 
         // clang-format off
+        int iGroup = 0;
         loot.ForEachGroup([&](const DropGroup_t& group)
         {
             uint16 total = 0;
@@ -953,10 +957,34 @@ void CMobEntity::DropItems(CCharEntity* PChar)
             {
                 groupDropRate = thDropRateFunction(m_THLvl, groupDropRate);
             }
+            groupDropRate *= settings::get<float>("map.DROP_RATE_MULTIPLIER");
+
 
             // Determine if this group should drop an item.
-            if (groupDropRate > 0 && (1 + xirand::GetRandomNumber(10000)) <= groupDropRate * settings::get<float>("map.DROP_RATE_MULTIPLIER"))
+            bool doGroupDrop = false;
+            if (useMercy)
             {
+                if (mercy::DropGroup(PChar, m_DropID, iGroup, groupDropRate / 10))
+                {
+                    doGroupDrop = true;
+                }
+            }
+            else if (groupDropRate > 0 && (1 + xirand::GetRandomNumber(10000)) <= groupDropRate)
+            {
+                doGroupDrop = true;
+            }
+            if (doGroupDrop)
+            {
+                if (settings::get<bool>("map.MERCY_DEDUPLICATION"))
+                {
+                    uint32 drop = mercy::Deduplicate(mercy::DEDUP_MOB, PChar, m_DropID, iGroup, group); //uint32 dropid, uint8 igroup, const std::vector<std::pair<uint16, uint16>> &rates)
+                    if (drop != 0)
+                    {
+                        AddItemToPool(drop);
+                    }
+
+                }
+                else {
                 // Each item in the group is given its own weight range which is the previous value to the previous value + item.DropRate
                 // Such as 2 items with drop rates of 200 and 800 would be 0-199 and 200-999 respectively
                 uint16 previousRateValue = 0;
@@ -971,20 +999,29 @@ void CMobEntity::DropItems(CCharEntity* PChar)
                     }
                     previousRateValue += item.DropRate;
                 }
+                }
             }
+            iGroup++;
         });
 
         // Ungrouped drops. This are affected by TH UNLESS they have an specified fixed rate.
         loot.ForEachItem([&](const DropItem_t& item)
         {
-            uint16 itemDropRate = item.DropRate * 10;
+            uint16 itemDropRate = item.DropRate * 10 * settings::get<float>("map.DROP_RATE_MULTIPLIER");
 
             if (!item.hasFixedRate)
             {
                 itemDropRate = thDropRateFunction(m_THLvl, itemDropRate);
             }
 
-            if (itemDropRate > 0 && (1 + xirand::GetRandomNumber(10000)) <= itemDropRate * settings::get<float>("map.DROP_RATE_MULTIPLIER"))
+            if (settings::get<bool>("map.MERCY_ITEM_DROPS"))
+            {
+                if (mercy::DropItem(PChar, item.ItemID, itemDropRate / 10))
+                {
+                    AddItemToPool(item.ItemID);
+                }
+            }
+            else if (itemDropRate > 0 && (1 + xirand::GetRandomNumber(10000)) <= itemDropRate)
             {
                 AddItemToPool(item.ItemID);
             }

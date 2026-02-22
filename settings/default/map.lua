@@ -131,9 +131,28 @@ xi.settings.map =
     -- The default for almost all mobs on retail is 2.5x their normal speed.
     MOB_RUN_SPEED_MULTIPLIER = 2.5,
 
-    -- Multiplier for auto attack delay, ranged attack delay, spell casting time, ability recast times,
+    -- Multiplier for melee/ranged attack speed, spell casting time, ability recast times,
     -- avatar perpetuation cost, resting/healing rate, regen, refresh, poison, etc.
     BATTLE_SPEED = 1.0,
+
+    -- Mercy system
+    -- Item drops: Each item that has an independent chance to drop or not, will accumulate its chance
+    -- as progress each time it fails to drop, until a drop is forced at 100%
+    MERCY_ITEM_DROPS = true,
+
+    -- Deduplication: For BCNMs and similar events where items are dropped in groups,
+    -- this will prevent the same item from being dropped from a group twice,
+    -- until all items from that group have been obtained once.
+    MERCY_DEDUPLICATION = true,
+
+    -- Accumulates chance of a HQ synth as progress until HQ is guaranteed at 100%
+    MERCY_HQ_SYNTH = true,
+
+    -- In a party or alliance, who is considered the "main" player for the purposes of tracking mercy progress?
+    -- If all options are false, or there is no quartermaster, then the player who gets the kill shot wil be used,
+    -- as shown in the game log. Quartermaster overrides leader.
+    MERCY_USE_QUARTERMASTER = true,
+    MERCY_USE_LEADER = true,
 
     -- Allows you to manipulate the constant multiplier in the skill-up rate formulas, having a potent effect on skill-up rates.
     SKILLUP_CHANCE_MULTIPLIER = 1.0,
