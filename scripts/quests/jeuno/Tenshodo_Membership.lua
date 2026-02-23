@@ -28,12 +28,15 @@ quest.sections =
             ['Ghebi_Damomohe'] =
             {
                 onTrade = function(player, npc, trade)
+                    player:printToPlayer("Trading an item...")
                     if npcUtil.tradeHasExactly(trade, { xi.item.TENSHODO_INVITE }) then
+                        player:printToPlayer("You hand over the Tenshodo Invite.")
                         return quest:progressEvent(108)
                     end
                 end,
 
                 onTrigger = function(player, npc)
+                    player:printToPlayer("Trigger...")
                     if player:hasKeyItem(xi.keyItem.TENSHODO_APPLICATION_FORM) then
                         return quest:progressEvent(107)
                     else

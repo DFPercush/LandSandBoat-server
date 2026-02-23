@@ -10,6 +10,9 @@
 #include "common/xirand.h"
 #include "utils/zoneutils.h"
 
+#include "enums/chat_message_type.h"
+#include "packets/s2c/0x017_chat_std.h"
+
 #include <unordered_map>
 #include <cstddef>
 #include <chrono>
@@ -42,6 +45,23 @@ namespace std
 
 namespace mercy
 {
+
+
+void messagePlayer(CCharEntity* PChar, const std::string& message)
+{
+    auto messageType = MESSAGE_SYSTEM_1;
+    auto name = "";
+
+    PChar->pushPacket<GP_SERV_COMMAND_CHAT_STD>(PChar, messageType, message, name);
+}
+void messagePlayer(uint32 charid, const std::string& message)
+{
+    auto base = zoneutils::GetChar(charid);
+    if (base->objtype == TYPE_PC)
+    {
+        messagePlayer(dynamic_cast<CCharEntity*>(base), message);
+    }
+}
 
 static_assert(sizeof(time_t) == sizeof(uint64), "time_t must be 64 bits.");
 inline uint64 time64() { return static_cast<uint64>(time(nullptr)); }
@@ -258,13 +278,25 @@ uint16 getItemProgress(uint32 charid, uint16 itemid) noexcept
 uint16 getSynthProgress(uint32 charid, uint16 itemid, uint8 qty) noexcept
 {
     TracyZoneScoped;
+    uint16 ret = 0;
     SynthKey key = {charid, itemid, qty};
     auto it = synthCache.find(key);
     if (it != synthCache.end())
     {
-        return it->second.progress;
+        ret = it->second.progress;
     }
-    return 0;
+
+    std::string itemName;
+    auto item = itemutils::GetItem(itemid);
+    if (item != nullptr)
+    {
+        itemName = item->getName();
+    }
+
+    std::string msg = std::format("getSynthProgress({}): {:.1f}%", itemName, ret / 10.f);
+    messagePlayer(charid, msg);
+
+    return ret;
 
 	//static constexpr char readQuery[] = "SELECT progress FROM mercy_synth WHERE charid=%d AND itemid=%d AND qty=%d";
     //if (sql->Query(readQuery, charid, itemid, qty) != SQL_SUCCESS)
@@ -324,6 +356,14 @@ void setSynthProgress(uint32 charid, uint16 itemid, uint8 qty, uint16 progress)
     TracyZoneScoped;
     SynthKey key = {charid, itemid, qty};
     synthCache[key] = ProgressCacheValue {time(nullptr), progress, true};
+    auto item = itemutils::GetItem(itemid);
+    std::string itemName;
+    if (item != nullptr)
+    {
+        itemName = item->getName();
+    }
+    auto msg = std::format("setSynthProgress({}): {:.1f}%", itemName, progress / 10.f);
+    messagePlayer(charid, msg);
 }
 
 void setSynthProgress(const CCharEntity* player, uint16 itemid, uint8 qty, uint16 progress)

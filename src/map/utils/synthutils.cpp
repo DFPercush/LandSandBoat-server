@@ -1256,7 +1256,7 @@ auto doSynthResult(CCharEntity* PChar) -> int32
         uint16 itemID   = PChar->CraftContainer->getItemID(10 + m_synthResult);
         uint8  quantity = PChar->CraftContainer->getInvSlotID(10 + m_synthResult); // unfortunately, the quantity field is taken
 
-        static bool EnableMercyHQ = settings::get<bool>("map.ENABLE_MERCY_HQ_SYNTH");
+        static bool EnableMercyHQ = settings::get<bool>("map.MERCY_HQ_SYNTH");
         if (canSynthesizeHQ(PChar, ctype) && (m_synthResult == SYNTHESIS_SUCCESS) && EnableMercyHQ)
         {
             uint16 hq1id = PChar->CraftContainer->getItemID(12);

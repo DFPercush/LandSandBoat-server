@@ -5900,8 +5900,14 @@ bool DonateAuctionItems(CLuaBaseEntity* PPlayerLuaEntity, CLuaTradeContainer* PL
         int qty = it.second;
         CItem* item = itemutils::GetItem(itemid);
         if (item == nullptr) { continue; }
-        int nStacks = qty / item->getStackSize();
-        int nSingles = qty % item->getStackSize();
+        int stackSize = item->getStackSize();
+        int nStacks = qty / stackSize;
+        int nSingles = qty % stackSize;
+        if (stackSize == 1)
+        {
+            nStacks = 0;
+            nSingles = qty;
+        }
 
         int confirmedQty = 0;
 
@@ -5946,7 +5952,7 @@ bool DonateAuctionItems(CLuaBaseEntity* PPlayerLuaEntity, CLuaTradeContainer* PL
 
 
         // Consolidate singles into stacks
-        if (!hadError && item->getStackSize() > 1)
+        if (!hadError && stackSize > 1 && item->getStackSize() > 1)
         {
             do
             {
