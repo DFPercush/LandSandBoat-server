@@ -498,10 +498,11 @@ SynthHQ(const CCharEntity* player,
     return SynthHQ(charid, itemid1, qty1, chance1, itemid2, qty2, chance2, itemid3, qty3, chance3);
 }
 
-void save()
+int32 save()
 {
     TracyZoneScoped;
 
+    int32 ret = 0;
     //ShowDebug("mercy::save()");
 
 	//static constexpr char writeQuery[] = "INSERT INTO mercy_item VALUES (%d, %d, %d, %d) ON DUPLICATE KEY UPDATE progress=%d;";
@@ -518,6 +519,7 @@ void save()
             auto rdel = db::preparedStmt("DELETE FROM mercy_synth WHERE charid=? AND itemid=? AND qty=?", it->first.charid, it->first.itemid, it->first.qty);
             if (rdel->rowsAffected() == -1)
             {
+                ret++;
                 ShowError("mercy::save(): SQL error attempting to delete from mercy_synth");
             }
             else { it->second.dirty = false; }
@@ -530,6 +532,7 @@ void save()
                 it->first.charid, it->first.itemid, it->first.qty, it->second.progress, now, it->second.progress, now);
             if (rins->rowsAffected() == -1)
             {
+                ret++;
                 ShowError("PersistProgressCache failed.");
             }
             else { it->second.dirty = false; }
@@ -552,13 +555,14 @@ void save()
     {
         if (itGroup->second.dirty && itGroup->second.progress == 0)
         {
-            ShowDebug(fmt::format("Clearing sql group progress for charid={}, dropid={}, igroup={}",
-                        itGroup->first.charid, itGroup->first.dropid, itGroup->first.iGroup));
+            //ShowDebug(fmt::format("Clearing sql group progress for charid={}, dropid={}, igroup={}",
+            //            itGroup->first.charid, itGroup->first.dropid, itGroup->first.iGroup));
             //clear(itGroup->first.charid, itGroup->first.dropid, itGroup->first.iGroup);
             //if (sql->Query(groupDeleteQuery, itGroup->first.charid, itGroup->first.dropid, itGroup->first.iGroup) != SQL_SUCCESS)
             auto rdrop = db::preparedStmt("DELETE FROM mercy_group WHERE charid=? AND dropid=? AND igroup=?", itGroup->first.charid, itGroup->first.dropid, itGroup->first.iGroup);
             if (rdrop->rowsAffected() == -1)
             {
+                ret++;
                 ShowError("mercy::save(): SQL error attempting to delete from mercy_group");
             }
             else { itGroup->second.dirty = false; }
@@ -571,6 +575,7 @@ void save()
                 itGroup->first.charid, itGroup->first.dropid, itGroup->first.iGroup, itGroup->second.progress, now, itGroup->second.progress, now);
             if (rdw->rowsAffected() == -1)
             {
+                ret++;
                 ShowError("mercy::save(): SQL error attempting to write mercy_group");
             }
             else { itGroup->second.dirty = false; }
@@ -594,6 +599,7 @@ void save()
             auto r = db::preparedStmt("DELETE FROM mercy_dedup WHERE charid=? AND dropid=? AND itemid=? AND droptype=? AND igroup=?", itDedup->first.charid, itDedup->first.dropid, itDedup->first.itemid, itDedup->first.type, itDedup->first.igroup);
             if (r->rowsAffected() == -1)
             {
+                ret++;
                 ShowError("mercy::save(): SQL error attempting to delete from mercy_dedup.");
             }
             else { itDedup->second.dirty = false; }
@@ -608,6 +614,7 @@ void save()
                 itDedup->first.charid, itDedup->first.dropid, itDedup->first.itemid, itDedup->first.type, itDedup->first.igroup, itDedup->second.obtained, now, itDedup->second.obtained, now);
             if (r->rowsAffected() == -1)
             {
+                ret++;
                 ShowError("mercy::save(): SQL error attempting to write mercy_dedup.");
             }
             else { itDedup->second.dirty = false; }
@@ -629,6 +636,7 @@ void save()
             auto rDelItem = db::preparedStmt("DELETE FROM mercy_item WHERE charid=? AND itemid=?", itItem->first.charid, itItem->first.itemid);
             if (rDelItem->rowsAffected() == -1)
             {
+                ret++;
                 ShowError("mercy::save(): SQL error attempting to delete from mercy_item.");
             }
             else
@@ -643,6 +651,7 @@ void save()
                 itItem->first.charid, itItem->first.itemid, itItem->second.progress, now, itItem->second.progress, now);
             if (r->rowsAffected() == -1)
             {
+                ret++;
                 ShowError("mercy::save(): SQL error attempting to write mercy_item.");
             }
             else
@@ -657,6 +666,7 @@ void save()
             itemCache.erase(itcp);
         }
     }
+    return 0;
 }
 
 bool load()

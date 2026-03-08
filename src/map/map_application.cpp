@@ -1,4 +1,4 @@
-/*
+﻿/*
 ===========================================================================
 
   Copyright (c) 2025 LandSandBoat Dev Teams
@@ -27,6 +27,7 @@
 #include "map_engine.h"
 #include "map_networking.h"
 #include "map_socket.h"
+#include "mercy_loot.h"
 
 #ifdef _WIN32
 #include <io.h>
@@ -119,6 +120,9 @@ void MapApplication::run()
     {
         mapEngine->gameLoop();
     }
+
+    // TODO: On app exit system?
+    mercy::save();
 
     // MapEngine destructor must occur before Application destructor
     engine_.reset();

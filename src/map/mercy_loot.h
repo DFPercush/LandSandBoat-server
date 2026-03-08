@@ -61,6 +61,7 @@ int32 PersistProgressCache(timer::time_point tick, CTaskManager::CTask* PTask);
 
 bool load();
 int32 save(timer::time_point tick, CTaskManager::CTask* PTask);
+int32 save();
 
 enum DEDUP_TYPE
 {
