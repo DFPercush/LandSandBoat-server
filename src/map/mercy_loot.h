@@ -5,15 +5,26 @@
 #include "common/earth_time.h"
 //#include <chrono>
 #include "common/task_manager.h"
+#include "map/utils/synthutils.h"
 
 namespace mercy
 {
 
-std::optional<std::pair<uint16_t, uint8_t>>
-SynthHQ(uint32_t charid,
-	uint16_t itemid1, uint8_t qty1, uint16_t chance1,
-	uint16_t itemid2 = 0, uint8_t qty2 = 0, uint16_t chance2 = 0,
-	uint16_t itemid3 = 0, uint8_t qty3 = 0, uint16_t chance3 = 0);
+struct SynthHQResultContents
+{
+    uint16 itemid;
+    uint8 qty;
+    synthutils::SYNTHESIS_RESULT result;
+};
+
+typedef std::optional<SynthHQResultContents> SynthHQResult;
+
+//std::optional<std::pair<uint16_t, uint8_t>>
+SynthHQResult
+SynthHQ(uint32_t charid, uint16 chance1);
+//	uint16_t itemid1, uint8_t qty1, uint16_t chance1,
+//	uint16_t itemid2 = 0, uint8_t qty2 = 0, uint16_t chance2 = 0,
+//	uint16_t itemid3 = 0, uint8_t qty3 = 0, uint16_t chance3 = 0);
 
 
 bool DropGroup(uint32 charid, uint16 dropid, uint16 iGroup, uint16 chance);
@@ -35,11 +46,12 @@ void setItemProgress(const CCharEntity* player, uint16 itemid, uint16 progress);
 void ClearItem(const CCharEntity* player, uint16 itemid);
 void ClearItem(uint32 charid, uint16 itemid);
 
-std::optional<std::pair<uint16_t, uint8_t>>
-SynthHQ(const CCharEntity* player,
-	uint16_t itemid1, uint8_t qty1, uint16_t chance1,
-	uint16_t itemid2, uint8_t qty2, uint16_t chance2,
-	uint16_t itemid3, uint8_t qty3, uint16_t chance3);
+//std::optional<std::pair<uint16_t, uint8_t>>
+SynthHQResult
+SynthHQ(const CCharEntity* player, uint16 chance1);
+//	uint16_t itemid1, uint8_t qty1, uint16_t chance1,
+//	uint16_t itemid2, uint8_t qty2, uint16_t chance2,
+//	uint16_t itemid3, uint8_t qty3, uint16_t chance3);
 
 
 

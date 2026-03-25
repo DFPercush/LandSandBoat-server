@@ -1,4 +1,8 @@
-﻿//#include <map.h>
+﻿
+// TODO: This way of caching values only works on uni-servers that only have a single process
+// running all zones. For larger distributed systems, we need to go back to using database queries.
+
+//#include <map.h>
 #include "mercy_loot.h"
 #include "entities/charentity.h"
 #include <type_traits>
@@ -9,6 +13,8 @@
 #include "common/database.h"
 #include "common/xirand.h"
 #include "utils/zoneutils.h"
+
+#include "map/trade_container.h"
 
 #include "enums/chat_message_type.h"
 #include "packets/s2c/0x017_chat_std.h"
@@ -402,15 +408,35 @@ void ClearItem(const CCharEntity* player, uint16 itemid, uint8 qty)
     //ClearItem(charid, itemid);
 }
 
-std::optional<std::pair<uint16_t, uint8_t>>
-SynthHQ(uint32_t charid,
-	uint16_t itemid1, uint8_t qty1, uint16_t chance1,
-	uint16_t itemid2, uint8_t qty2, uint16_t chance2,
-	uint16_t itemid3, uint8_t qty3, uint16_t chance3)
+//std::optional<std::pair<uint16_t, uint8_t>>
+SynthHQResult
+SynthHQ(uint32_t charid, uint16 chance1)
+//	uint16_t itemid1, uint8_t qty1, uint16_t chance1,
+//	uint16_t itemid2, uint8_t qty2, uint16_t chance2,
+//	uint16_t itemid3, uint8_t qty3, uint16_t chance3)
 {
     TracyZoneScoped;
 
-	if (qty3 != 0 && itemid3 != itemid2 && qty3 != qty2)
+    // get player object from id
+    CCharEntity* player = dynamic_cast<CCharEntity*>(zoneutils::GetChar(charid));
+    auto cc = player->CraftContainer;
+
+    //uint16 nqid  = cc->getItemID(11);
+    uint16 itemid1 = cc->getItemID(12);
+    uint16 itemid2 = cc->getItemID(13);
+    uint16 itemid3 = cc->getItemID(14);
+
+    //uint8 nqqty  = cc->getInvSlotID(11);
+    uint8 qty1 = cc->getInvSlotID(12);
+    uint8 qty2 = cc->getInvSlotID(13);
+    uint8 qty3 = cc->getInvSlotID(14);
+
+    uint16 chance2 = chance1 >> 2;
+    uint16 chance3 = chance1 >> 4;
+
+
+	//if (qty3 != 0 && itemid3 != itemid2 && qty3 != qty2)
+    //if (hq3qty != 0 && hq3id != hq2id && hq3qty != hq2qty)
 	{
 		uint16 progress3 = getSynthProgress(charid, itemid3, qty3);
         //if (sql->Query(readQuery, charid, itemid3, qty3) != SQL_SUCCESS)
@@ -436,7 +462,8 @@ SynthHQ(uint32_t charid,
             ClearSynth(charid, itemid2, qty2);
             ClearSynth(charid, itemid1, qty1);
             //ShowDebug("TryMercyLoot() returning hq3");
-			return std::pair{itemid3, qty3};
+			//return std::pair{itemid3, qty3};
+            return SynthHQResultContents{itemid3, qty3, synthutils::SYNTHESIS_HQ3};
 		}
 		else
 		{
@@ -456,7 +483,8 @@ SynthHQ(uint32_t charid,
             ClearSynth(charid, itemid2, qty2);
             ClearSynth(charid, itemid1, qty1);
             //ShowDebug("TryMercyLoot() returning hq2");
-			return std::pair{itemid2, qty2};
+			//return std::pair{itemid2, qty2};
+            return SynthHQResultContents { itemid2, qty2, synthutils::SYNTHESIS_HQ2 };
 		}
 		else
 		{
@@ -474,7 +502,8 @@ SynthHQ(uint32_t charid,
 			//sql->Query(deleteQuery, charid, itemid1, qty1);
             ClearSynth(charid, itemid1, qty1);
             //ShowDebug("TryMercyLoot() returning hq1");
-            return std::pair{itemid1, qty1};
+            //return std::pair{itemid1, qty1};
+            return SynthHQResultContents { itemid1, qty1, synthutils::SYNTHESIS_HQ };
 		}
 		else
 		{
@@ -486,16 +515,18 @@ SynthHQ(uint32_t charid,
     return {};
 }
 
-std::optional<std::pair<uint16_t, uint8_t>>
-SynthHQ(const CCharEntity* player,
-	uint16_t itemid1, uint8_t qty1, uint16_t chance1,
-	uint16_t itemid2, uint8_t qty2, uint16_t chance2,
-	uint16_t itemid3, uint8_t qty3, uint16_t chance3)
+//std::optional<std::pair<uint16_t, uint8_t>>
+SynthHQResult
+SynthHQ(const CCharEntity* player, uint16 chance1)
+//	uint16_t itemid1, uint8_t qty1, uint16_t chance1,
+//	uint16_t itemid2, uint8_t qty2, uint16_t chance2,
+//	uint16_t itemid3, uint8_t qty3, uint16_t chance3)
 {
     TracyZoneScoped;
     player = getMercyPlayer(player);
     auto charid = player->id;
-    return SynthHQ(charid, itemid1, qty1, chance1, itemid2, qty2, chance2, itemid3, qty3, chance3);
+    //return SynthHQ(charid, itemid1, qty1, chance1, itemid2, qty2, chance2, itemid3, qty3, chance3);
+    return SynthHQ(charid, chance1);
 }
 
 int32 save()
